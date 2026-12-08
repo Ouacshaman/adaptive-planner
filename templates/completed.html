@@ -1,0 +1,21 @@
+<main id="page">
+  <div class="page-head">
+    <div>
+      <h1>Completed</h1>
+      <p class="lede">What got done, and how long it actually took.</p>
+    </div>
+  </div>
+  {% if entries.len() == 0 %}
+  <p class="empty">Nothing completed yet. Mark a task done and, if you know, how many minutes it took.</p>
+  {% else %}
+  <ol class="task-list">
+    {% for entry in entries %}
+    <li class="task">
+      <h2>{{ entry.title }}</h2>
+      <p class="meta">{{ entry.detail }}</p>
+      <p class="fine">{{ entry.when }} · {{ entry.source }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</main>

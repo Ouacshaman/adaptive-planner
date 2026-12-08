@@ -1,0 +1,5 @@
+htmx 2.0.4
+Copyright (c) 2020-2024 Big Sky Software
+https://github.com/bigskysoftware/htmx
+
+BSD 2-Clause License. Vendored so the planner UI works without an internet connection.

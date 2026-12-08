@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ title }} · Adaptive Planner</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <meta name="theme-color" content="#0f6e56">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Planner">
+</head>
+<body>
+  <a class="skip" href="#page">Skip to content</a>
+  <div class="app">
+    <aside class="sidebar">
+      <p class="brand">Adaptive Planner</p>
+      <nav aria-label="Sections">
+        <a class="nav-link {% if active == "today" %}active{% endif %}" href="/today" {% if active == "today" %}aria-current="page"{% endif %}>Today</a>
+        <a class="nav-link {% if active == "upcoming" %}active{% endif %}" href="/upcoming" {% if active == "upcoming" %}aria-current="page"{% endif %}>Upcoming</a>
+        <a class="nav-link {% if active == "tasks" %}active{% endif %}" href="/tasks" {% if active == "tasks" %}aria-current="page"{% endif %}>Tasks</a>
+        <a class="nav-link {% if active == "completed" %}active{% endif %}" href="/completed" {% if active == "completed" %}aria-current="page"{% endif %}>Completed</a>
+        <a class="nav-link {% if active == "hours" %}active{% endif %}" href="/hours" {% if active == "hours" %}aria-current="page"{% endif %}>Hours</a>
+      </nav>
+    </aside>
+    <div class="content">
+      <header class="top">
+        <div>
+          <p class="eyebrow">Local planner</p>
+          <p class="today-date">{{ date_label }}</p>
+        </div>
+      </header>
+      {{ body|safe }}
+    </div>
+  </div>
+  <nav class="tabbar" aria-label="Sections">
+    <a class="tab {% if active == "today" %}active{% endif %}" href="/today" {% if active == "today" %}aria-current="page"{% endif %}>Today</a>
+    <a class="tab {% if active == "upcoming" %}active{% endif %}" href="/upcoming" {% if active == "upcoming" %}aria-current="page"{% endif %}>Week</a>
+    <a class="tab {% if active == "tasks" %}active{% endif %}" href="/tasks" {% if active == "tasks" %}aria-current="page"{% endif %}>Tasks</a>
+    <a class="tab {% if active == "completed" %}active{% endif %}" href="/completed" {% if active == "completed" %}aria-current="page"{% endif %}>Done</a>
+    <a class="tab {% if active == "hours" %}active{% endif %}" href="/hours" {% if active == "hours" %}aria-current="page"{% endif %}>Hours</a>
+  </nav>
+  <script src="/static/js/htmx.min.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

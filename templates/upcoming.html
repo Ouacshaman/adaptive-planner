@@ -1,0 +1,63 @@
+<main id="page">
+  <div class="page-head">
+    <div>
+      <h1>{{ title }}</h1>
+      <p class="lede">{{ lede }}</p>
+    </div>
+    <div class="head-actions">
+      <a class="ghost button-link" href="{{ other_href }}">{{ other_label }}</a>
+      <form method="post" action="/plan/generate" hx-post="/plan/generate" hx-target="#page" hx-swap="outerHTML">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        <input type="hidden" name="horizon" value="{{ horizon }}">
+        <button type="submit" class="ghost">Rebuild plan</button>
+      </form>
+    </div>
+  </div>
+  {% if error != "" %}<p class="banner bad" role="alert">{{ error }}</p>{% endif %}
+  {% if notice != "" %}<p class="banner good" role="status">{{ notice }}</p>{% endif %}
+  {% if generated_label != "" %}<p class="fine">Plan built {{ generated_label }}</p>{% endif %}
+
+  <div class="week">
+    {% for day in days %}
+    <section class="day-card {% if day.is_today %}is-today{% endif %}">
+      <h2>{{ day.heading }}{% if day.is_today %} <span class="pill">Today</span>{% endif %}</h2>
+      {% if day.rows.len() == 0 %}
+      <p class="empty">Open</p>
+      {% else %}
+      <ol class="day-list">
+        {% for row in day.rows %}
+        <li class="{% if row.kind == "gap" %}mini-gap{% else %}mini-block pri-{{ row.priority }}{% endif %}">
+          {% if row.kind == "gap" %}
+          <span class="when-inline">{{ row.start }}–{{ row.end }}</span>
+          <span>Open {{ row.minutes_label }}</span>
+          {% else %}
+          <span class="when-inline">{{ row.start }}–{{ row.end }}</span>
+          <span>
+            <strong>{{ row.title }}</strong>
+            <span class="meta">{{ row.meta }}</span>
+          </span>
+          <form method="post" action="/tasks/{{ row.task_id }}/done" hx-post="/tasks/{{ row.task_id }}/done" hx-target="#page" hx-swap="outerHTML">
+            <input type="hidden" name="return_to" value="{{ return_to }}">
+            <input type="hidden" name="occurrence_date" value="{{ row.occurrence_date }}">
+            <button type="submit">Done</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+
+  {% if unscheduled.len() > 0 %}
+  <section>
+    <h2>Does not fit</h2>
+    <ul class="plain">
+      {% for item in unscheduled %}
+      <li><strong>{{ item.title }}</strong> — {{ item.detail }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</main>
