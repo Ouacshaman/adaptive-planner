@@ -1,0 +1,104 @@
+<main id="page">
+  <div class="page-head">
+    <div>
+      <h1>Hours</h1>
+      <p class="lede">When you can work, and when a shift or appointment takes the time away. Monday is day 0.</p>
+    </div>
+  </div>
+  {% if error != "" %}<p class="banner bad" role="alert">{{ error }}</p>{% endif %}
+  {% if notice != "" %}<p class="banner good" role="status">{{ notice }}</p>{% endif %}
+
+  <form method="post" action="/hours" class="stack" hx-post="/hours" hx-target="#page" hx-swap="outerHTML">
+    <input type="hidden" name="return_to" value="hours">
+    <h2>Weekly hours</h2>
+    {% for row in windows %}
+    <div class="hours-row">
+      <input type="hidden" name="window_id" value="{{ row.id }}">
+      <label>Day
+        <select name="weekday">
+          <option value="0" {% if row.weekday == 0 %}selected{% endif %}>Mon</option>
+          <option value="1" {% if row.weekday == 1 %}selected{% endif %}>Tue</option>
+          <option value="2" {% if row.weekday == 2 %}selected{% endif %}>Wed</option>
+          <option value="3" {% if row.weekday == 3 %}selected{% endif %}>Thu</option>
+          <option value="4" {% if row.weekday == 4 %}selected{% endif %}>Fri</option>
+          <option value="5" {% if row.weekday == 5 %}selected{% endif %}>Sat</option>
+          <option value="6" {% if row.weekday == 6 %}selected{% endif %}>Sun</option>
+        </select>
+      </label>
+      <label>Start <input name="start" type="time" value="{{ row.start }}"></label>
+      <label>End <input name="end" type="time" value="{{ row.end }}"></label>
+      <label>Label <input name="label" value="{{ row.label }}" maxlength="120"></label>
+      {% if row.id != "" %}
+      <label class="check"><input type="checkbox" name="delete" value="{{ row.id }}"> Remove</label>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="hours-row">
+      <input type="hidden" name="window_id" value="">
+      <label>Day
+        <select name="weekday">
+          <option value="0">Mon</option>
+          <option value="1">Tue</option>
+          <option value="2">Wed</option>
+          <option value="3">Thu</option>
+          <option value="4">Fri</option>
+          <option value="5">Sat</option>
+          <option value="6">Sun</option>
+        </select>
+      </label>
+      <label>Start <input name="start" type="time"></label>
+      <label>End <input name="end" type="time"></label>
+      <label>Label <input name="label" placeholder="Add hours" maxlength="120"></label>
+    </div>
+
+    <h2>How the plan is built</h2>
+    <div class="form-grid">
+      <label class="field">Gap between tasks (minutes)
+        <input name="buffer_minutes" type="number" min="0" max="180" value="{{ buffer }}">
+      </label>
+      <label class="field">Longest session (minutes)
+        <input name="max_session_minutes" type="number" min="15" max="720" value="{{ max_session }}">
+      </label>
+      <label class="field">Flag after this many skips
+        <input name="skip_flag_threshold" type="number" min="1" max="100" value="{{ skip_flag }}">
+      </label>
+    </div>
+    <button type="submit">Save hours</button>
+  </form>
+
+  <section>
+    <h2>Blocked or extra time</h2>
+    <p class="fine">A blocked range is time you cannot use, such as a work shift. Extra available time opens hours outside the weekly template.</p>
+    {% if blocks.len() == 0 %}
+    <p class="empty">No one-off blocks in the next two weeks.</p>
+    {% else %}
+    <ul class="task-list">
+      {% for block in blocks %}
+      <li class="task">
+        <div>
+          <strong>{{ block.label }}</strong>
+          <p class="meta">{{ block.kind }} · {{ block.when }}</p>
+        </div>
+        <form method="post" action="/blocks/{{ block.id }}/delete" hx-post="/blocks/{{ block.id }}/delete" hx-target="#page" hx-swap="outerHTML">
+          <input type="hidden" name="return_to" value="hours">
+          <button type="submit" class="ghost">Remove</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/blocks" class="form-grid" hx-post="/blocks" hx-target="#page" hx-swap="outerHTML">
+      <input type="hidden" name="return_to" value="hours">
+      <label class="field">Kind
+        <select name="kind">
+          <option value="blocked" selected>Blocked</option>
+          <option value="available">Extra available</option>
+        </select>
+      </label>
+      <label class="field">Label <input name="label" placeholder="Work shift" maxlength="120"></label>
+      <label class="field">Starts <input name="start" type="datetime-local" required></label>
+      <label class="field">Ends <input name="end" type="datetime-local" required></label>
+      <button type="submit">Add block</button>
+    </form>
+  </section>
+</main>

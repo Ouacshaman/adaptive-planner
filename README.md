@@ -1,227 +1,103 @@
 # Adaptive Planner
 
-A lightweight, offline-first daily planner built with Go and PostgreSQL.
+A local planner that builds a day and a week from the time you actually have, then rebuilds the plan when you finish, skip, or snooze something.
 
-Adaptive Planner is a work-in-progress personal task manager designed to run on your own machine and be accessed through a browser. The goal is a focused, responsive planning experience for desktop and mobile without cloud accounts, subscription services, or a heavy frontend framework.
+It is one Rust binary. The same SQLite file backs the phone-friendly web UI, the JSON API, and the `planner` command, so a script or an assistant can drive it without the server running. Nothing leaves the machine.
 
-> **Project status:** Early development. The Go server, PostgreSQL-backed task API, and initial HTML page are present. The planning interface and several navigation views are not yet functional.
+## What it does
 
-## Goals
+Tasks have a priority, a deadline, a duration, optional dependencies, and an optional repeat. You also set the hours you can work and block out shifts or appointments. The planner then:
 
-- **Local-first:** Keep application data in a PostgreSQL database you control.
-- **Cross-device interface:** Use a browser-based UI that can work on desktop and mobile devices on an accessible local network.
-- **Simple stack:** Build with Go, SQL, server-rendered HTML, and progressively enhanced interactions.
-- **Maintainable architecture:** Separate HTTP handlers, database access, SQL queries, and templates.
+1. Puts earlier deadlines first. Priority (1 lowest, 5 urgent) breaks ties. Skipping a task three times flags it and makes it lose those ties.
+2. Waits to schedule a task until the one-off tasks it depends on have a slot.
+3. Cuts long work into sessions that fit the open hours, with a short gap after each session.
+4. Rolls unfinished one-off work into the next open slot. A repeating chore stays on its own day; skipping it moves it later that day when there is still time, and flags it when the skips add up.
+5. Nudges the duration estimate toward the time you actually report. Each completion is 35% of the new time and 65% of the previous estimate.
 
-## Current functionality
-
-- Start an HTTP server on port `8080`.
-- Store tasks in PostgreSQL.
-- Create tasks with `POST /api/tasks`.
-- List tasks in creation order with `GET /api/tasks`.
-- Render an initial HTML page at `GET /`.
-- Run Go tests for response helpers and handlers.
-
-The current homepage contains placeholder task entries. It is **not yet connected** to the task API, and the sidebar links do not yet have corresponding routes.
-
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Backend | Go 1.26.4 (version declared in `go.mod`) |
-| HTTP | Go standard library (`net/http`) |
-| Database | PostgreSQL |
-| SQL access | `database/sql`, `lib/pq`, and sqlc-generated queries |
-| Rendering | Go `html/template` |
-| Frontend | HTML, CSS, and minimal vanilla JavaScript |
-| Planned interactivity | HTMX |
-| Configuration | Environment variables, optionally loaded from `.env` via `godotenv` |
-| Database migration format | Goose-style SQL migrations |
-
-The project intentionally avoids React, Vue, Svelte, TypeScript, Node.js, npm, and frontend build tooling.
-
-## Getting started
-
-### Prerequisites
-
-- Go 1.26.4 or a compatible newer version
-- PostgreSQL
-- A PostgreSQL database and user with permission to create tables
-
-The repository includes a Goose-format migration but does not currently include a migration runner. You can apply the table definition manually, or use [Goose](https://github.com/pressly/goose).
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/Ouacshaman/adaptive-planner.git
-cd adaptive-planner
-```
-
-### 2. Create the database
-
-For example, using `psql` with a PostgreSQL role that has database creation privileges:
-
-```sql
-CREATE DATABASE planner;
-```
-
-Connect to the new database and create the task table by running the SQL under the `-- +goose Up` marker in `sql/schema/001_plans.sql`:
-
-```sql
-CREATE TABLE tasks (
-    id UUID PRIMARY KEY,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL,
-    task TEXT UNIQUE NOT NULL
-);
-```
-
-Alternatively, with the Goose CLI installed and a suitable PostgreSQL connection string:
-
-```bash
-goose -dir sql/schema postgres "$DB_URL" up
-```
-
-### 3. Configure environment variables
-
-Create a `.env` file at the repository root:
-
-```dotenv
-DB_URL=postgres://YOUR_USER:YOUR_PASSWORD@localhost:5432/planner?sslmode=disable
-PLATFORM=dev
-```
-
-Replace the placeholders with your local PostgreSQL credentials. Both `DB_URL` and `PLATFORM` are required by the server. The value of `PLATFORM` is currently stored in application configuration but not used to change server behavior.
-
-Do not commit real database passwords or your `.env` file.
-
-### 4. Install dependencies and run the server
-
-From the repository root:
-
-```bash
-go mod download
-go run ./cmd/server
-```
-
-The server starts at:
-
-```text
-http://localhost:8080
-```
-
-Run the application from the repository root: the current server loads its HTML template using a relative file path.
-
-## API reference
-
-### Create a task
-
-`POST /api/tasks`
-
-```bash
-curl -X POST http://localhost:8080/api/tasks \
-  -H "Content-Type: application/json" \
-  -d '{"task":"Review Go documentation"}'
-```
-
-A successful response has HTTP status `200 OK` and includes the new task:
-
-```json
-{
-  "id": "<generated-uuid>",
-  "created_at": "<timestamp>",
-  "updated_at": "<timestamp>",
-  "task": "Review Go documentation"
-}
-```
-
-The database currently enforces uniqueness on the `task` text.
-
-### List tasks
-
-`GET /api/tasks`
-
-```bash
-curl http://localhost:8080/api/tasks
-```
-
-Returns a JSON array of tasks ordered by creation time. Each task includes an ID, creation timestamp, update timestamp, and task description.
-
-**Note:** Update, complete, and delete endpoints are not yet implemented.
-
-## Project structure
-
-```text
-adaptive-planner/
-├── cmd/
-│   └── server/
-│       └── main.go              # Server setup, configuration, and routes
-├── internal/
-│   ├── app/
-│   │   └── app.go               # Application configuration
-│   ├── database/                # sqlc-generated database code
-│   ├── handlers/                # Page and task HTTP handlers
-│   └── response/                # JSON request/response helpers
-├── sql/
-│   ├── queries/
-│   │   └── tasks.sql            # Named SQL queries
-│   └── schema/
-│       └── 001_plans.sql        # Task-table migration
-├── web/
-│   ├── static/
-│   │   ├── css/
-│   │   └── js/
-│   └── templates/
-│       └── pages/
-│           └── index.html       # Initial planning page
-├── AGENTS.md                    # Development and architecture conventions
-├── go.mod
-├── go.sum
-└── sqlc.yaml
-```
+A date-only deadline means the end of that day (23:59). Task names are not unique. Every task has a real id, and a failed request returns a JSON error instead of an empty success.
 
 ## Architecture
 
-The Go server handles HTTP requests using `net/http`. Task handlers call sqlc-generated query methods via an application configuration struct. PostgreSQL persists the data, while the page handler renders HTML with `html/template`.
-
-The intended frontend architecture uses server-rendered templates and HTMX for incremental updates. HTMX interactions are a **design direction**, not an implemented feature of the current repository.
-
-## Development
-
-Run the Go test suite:
-
-```bash
-go test ./...
+```text
+CLI  ──┐
+       ├── Planner ── scheduler (pure) ── SQLite
+HTTP ──┘     use cases     no clock, no database
 ```
 
-Regenerate database access code after updating the SQL schema or queries (requires the sqlc CLI):
+| Piece | Role |
+| --- | --- |
+| `src/scheduler` | Ordering, dependencies, fitting work into open hours, risks. Tested without a database. |
+| `src/planner` | Loads tasks and hours, calls the scheduler, stores the plan, learns durations. |
+| `src/http` | Axum JSON API and Askama HTML. HTMX updates the page you are on. |
+| `src/cli.rs` | The `planner` command. `--json` prints one JSON document. |
+| `migrations/` | SQLite schema, applied when the database is opened. |
+
+The web UI is server-rendered HTML: Today, Upcoming, Tasks, Completed, and Hours. Static files, including HTMX, are compiled into the binary, so the interface does not fetch anything from the internet.
+
+## Build and run
+
+Install a current stable Rust toolchain, then from this directory:
 
 ```bash
-sqlc generate
+cargo run -- serve
 ```
 
-**Development note:** Some tests and error-handling paths are still under development. The commands above describe how to run them, not a guarantee that every test currently passes.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). The database is created at `~/.local/share/adaptive-planner/planner.db` (or `./planner.db` when `HOME` is unset).
 
-## Roadmap
+| Variable | Flag | Default |
+| --- | --- | --- |
+| `DATABASE_PATH` | `--db` | `~/.local/share/adaptive-planner/planner.db` |
+| `BIND_ADDR` | `--bind` | `127.0.0.1` |
+| `PORT` | `--port` | `8080` |
 
-- [x] Establish the Go HTTP server
-- [x] Configure PostgreSQL access
-- [x] Add SQL schema and sqlc queries
-- [x] Implement task creation and listing APIs
-- [x] Add the initial server-rendered homepage
-- [ ] Connect the homepage to real task data
-- [ ] Add forms and HTMX-powered task interactions
-- [ ] Implement task editing, completion, and deletion
-- [ ] Build functional Today, Upcoming, Tasks, and Completed views
-- [ ] Implement scheduling and adaptive daily planning
-- [ ] Make the interface responsive and accessible on mobile
-- [ ] Improve test coverage and error handling
-- [ ] Document secure local-network access from another device
+```bash
+cargo run -- serve --bind 0.0.0.0 --port 8080
+```
 
-## Design philosophy
+Binding `0.0.0.0` is how a phone on the same Wi-Fi opens the planner. There is no login. Use a network you trust. The server prints a likely LAN address when it can see one.
 
-Adaptive Planner is an exploration of building a useful everyday application with a small, understandable web stack. The emphasis is on backend fundamentals, explicit SQL, server-side rendering, and local ownership of data rather than adopting additional frameworks by default.
+On an iPhone: open that address in Safari, tap Share, then Add to Home Screen. The installed icon opens the planner full screen. The computer running `planner serve` has to stay on; the phone is a window onto that local database, not a second copy.
+
+Release build:
+
+```bash
+cargo build --release
+./target/release/planner serve
+```
+
+## Using it
+
+The Hours page is the weekly template (Monday is weekday 0) plus one-off blocks. A **blocked** block is time you cannot use, such as a shift. An **available** block adds time outside the template.
+
+Add a task from the Today or Tasks page, or from the shell:
+
+```bash
+planner task add --title "Pay rent" --minutes 30 --priority 4 \
+  --deadline 2026-12-10 --source finn --tag bills
+planner plan week
+planner today
+planner done <id> --minutes 20
+planner skip <id>
+```
+
+`--json` on any command prints machine-readable output. Ids in the CLI can be the full UUID or a unique prefix of at least four hex characters. The HTTP API always uses the full id.
+
+`source` is a short name for who added the task: `steven`, `magna`, `claire`, `finn`, or any other single token. `tags` are free labels. Both can be filtered.
+
+Commands, endpoints, and a Sunday / morning / evening workflow for an assistant are in [docs/AGENTS-API.md](docs/AGENTS-API.md).
+
+## Tests
+
+```bash
+cargo test
+cargo clippy -- -D warnings
+cargo fmt --check
+```
+
+Scheduler tests cover deadline and priority order, dependencies, blocked time, skipped work, overdue rollover, splitting long tasks, recurrence, and duration learning. API tests cover create, duplicate titles, JSON errors, update, complete, skip, plans, hours, and the HTML shell.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE). Copyright (c) 2026 Ouacshaman.
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Ouacshaman.
+
+HTMX 2.0.4 is vendored under `static/js` (BSD-2-Clause). See `static/js/LICENSE.htmx.txt`.

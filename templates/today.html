@@ -1,0 +1,168 @@
+<main id="page">
+  <div class="page-head">
+    <div>
+      <h1>Today</h1>
+      <p class="lede">{{ heading }}</p>
+    </div>
+    <form method="post" action="/plan/generate" hx-post="/plan/generate" hx-target="#page" hx-swap="outerHTML">
+      <input type="hidden" name="return_to" value="today">
+      <input type="hidden" name="horizon" value="week">
+      <button type="submit" class="ghost">Rebuild plan</button>
+    </form>
+  </div>
+  {% if error != "" %}
+  <p class="banner bad" role="alert">{{ error }}</p>
+  {% endif %}
+  {% if notice != "" %}
+  <p class="banner good" role="status">{{ notice }}</p>
+  {% endif %}
+  {% if generated_label != "" %}
+  <p class="fine">Plan built {{ generated_label }}</p>
+  {% endif %}
+
+  {% if attention.len() > 0 %}
+  <section aria-label="Needs attention">
+    <h2>Needs a look</h2>
+    <ul class="attention">
+      {% for item in attention %}
+      <li class="{{ item.tone }}">
+        <div>
+          <strong>{{ item.title }}</strong>
+          <p>{{ item.detail }}</p>
+        </div>
+        <form method="post" action="/tasks/{{ item.task_id }}/done" hx-post="/tasks/{{ item.task_id }}/done" hx-target="#page" hx-swap="outerHTML">
+          <input type="hidden" name="return_to" value="{{ item.return_to }}">
+          <button type="submit">Done</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section aria-label="Today's schedule">
+    <h2>Schedule</h2>
+    {% if rows.len() == 0 %}
+    <p class="empty">Nothing is on the clock yet. Add a task with a duration and the planner will find an open hour.</p>
+    {% else %}
+    <ol class="timeline">
+      {% for row in rows %}
+      <li class="{% if row.kind == "gap" %}gap{% else %}block pri-{{ row.priority }}{% endif %}{% if row.past %} past{% endif %}">
+        {% if row.kind == "gap" %}
+        <div class="when"><span>{{ row.start }}</span><span>{{ row.end }}</span></div>
+        <p class="open-slot">Open · {{ row.minutes_label }}</p>
+        {% else %}
+        <div class="when"><span>{{ row.start }}</span><span>{{ row.end }}</span></div>
+        <article class="card">
+          <header>
+            <h3>{{ row.title }}</h3>
+            <p class="meta">{{ row.meta }}</p>
+          </header>
+          {% if row.has_notes %}<p class="notes">{{ row.notes }}</p>{% endif %}
+          {% if row.has_tags %}
+          <p class="tags">{% for tag in row.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</p>
+          {% endif %}
+          {% if row.flagged %}<p class="flag">Flagged · skipped more than once</p>{% endif %}
+          <div class="actions">
+            <form method="post" action="/tasks/{{ row.task_id }}/done" hx-post="/tasks/{{ row.task_id }}/done" hx-target="#page" hx-swap="outerHTML">
+              <input type="hidden" name="return_to" value="{{ row.return_to }}">
+              <input type="hidden" name="occurrence_date" value="{{ row.occurrence_date }}">
+              <label class="minutes">Actual
+                <input name="actual_minutes" type="number" min="1" max="1440" inputmode="numeric" placeholder="min" aria-label="Actual minutes for {{ row.title }}">
+              </label>
+              <button type="submit">Done</button>
+            </form>
+            <form method="post" action="/tasks/{{ row.task_id }}/skip" hx-post="/tasks/{{ row.task_id }}/skip" hx-target="#page" hx-swap="outerHTML">
+              <input type="hidden" name="return_to" value="{{ row.return_to }}">
+              <button type="submit" class="ghost">Skip</button>
+            </form>
+            <form method="post" action="/tasks/{{ row.task_id }}/snooze" class="snooze" hx-post="/tasks/{{ row.task_id }}/snooze" hx-target="#page" hx-swap="outerHTML">
+              <input type="hidden" name="return_to" value="{{ row.return_to }}">
+              <button name="preset" value="2h" type="submit" class="ghost">+2h</button>
+              <button name="preset" value="tomorrow" type="submit" class="ghost">Tomorrow</button>
+            </form>
+          </div>
+        </article>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </section>
+
+  {% if unscheduled.len() > 0 %}
+  <section>
+    <h2>Not scheduled</h2>
+    <ul class="plain">
+      {% for item in unscheduled %}
+      <li><strong>{{ item.title }}</strong> — {{ item.detail }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Add a task</h2>
+    <form method="post" action="/tasks" class="form-grid" hx-post="/tasks" hx-target="#page" hx-swap="outerHTML">
+      <input type="hidden" name="return_to" value="today">
+      <label class="field span-2">Title
+        <input name="title" required maxlength="200" placeholder="Call the dentist">
+      </label>
+      <label class="field">Minutes
+        <input name="estimate_minutes" type="number" min="1" max="1440" value="30" inputmode="numeric" required>
+      </label>
+      <label class="field">Priority
+        <select name="priority">
+          <option value="1">1 Lowest</option>
+          <option value="2">2 Low</option>
+          <option value="3" selected>3 Medium</option>
+          <option value="4">4 High</option>
+          <option value="5">5 Urgent</option>
+        </select>
+      </label>
+      <label class="field">Deadline
+        <input name="deadline" type="date">
+      </label>
+      <label class="field">From
+        <input name="source" list="sources" value="steven" maxlength="40">
+      </label>
+      <details class="span-2">
+        <summary>More</summary>
+        <div class="form-grid">
+          <label class="field">Repeats
+            <select name="recurrence">
+              <option value="none" selected>Once</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </label>
+          <label class="field">Every
+            <input name="recurrence_interval" type="number" min="1" max="366" value="1">
+          </label>
+          <label class="field span-2">Tags
+            <input name="tags" placeholder="home, health">
+          </label>
+          <label class="field span-2">Notes
+            <textarea name="notes" rows="2" maxlength="4000"></textarea>
+          </label>
+          <label class="field span-2">After
+            <select name="depends_on" multiple size="3">
+              {% for choice in choices %}
+              <option value="{{ choice.id }}">{{ choice.title }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+      </details>
+      <button type="submit">Add task</button>
+    </form>
+    <datalist id="sources">
+      <option value="steven"></option>
+      <option value="magna"></option>
+      <option value="claire"></option>
+      <option value="finn"></option>
+    </datalist>
+  </section>
+</main>

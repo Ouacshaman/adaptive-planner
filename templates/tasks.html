@@ -1,0 +1,140 @@
+<main id="page">
+  <div class="page-head">
+    <div>
+      <h1>Tasks</h1>
+      <p class="lede">Everything still open. The same name can be used more than once.</p>
+    </div>
+  </div>
+  {% if error != "" %}<p class="banner bad" role="alert">{{ error }}</p>{% endif %}
+  {% if notice != "" %}<p class="banner good" role="status">{{ notice }}</p>{% endif %}
+
+  <form method="get" action="/tasks" class="filters">
+    <label>From <input name="source" value="{{ filter_source }}" placeholder="magna"></label>
+    <label>Tag <input name="tag" value="{{ filter_tag }}" placeholder="bills"></label>
+    <label>Search <input name="q" value="{{ filter_query }}" placeholder="rent"></label>
+    <button type="submit" class="ghost">Filter</button>
+  </form>
+
+  <section>
+    <h2>Add</h2>
+    <form method="post" action="/tasks" class="form-grid" hx-post="/tasks" hx-target="#page" hx-swap="outerHTML">
+      <input type="hidden" name="return_to" value="tasks">
+      <label class="field span-2">Title <input name="title" required maxlength="200"></label>
+      <label class="field">Minutes <input name="estimate_minutes" type="number" min="1" max="1440" value="30" required></label>
+      <label class="field">Priority
+        <select name="priority">
+          <option value="1">1 Lowest</option>
+          <option value="2">2 Low</option>
+          <option value="3" selected>3 Medium</option>
+          <option value="4">4 High</option>
+          <option value="5">5 Urgent</option>
+        </select>
+      </label>
+      <label class="field">Deadline <input name="deadline" type="date"></label>
+      <label class="field">Repeats
+        <select name="recurrence">
+          <option value="none" selected>Once</option>
+          <option value="daily">Daily</option>
+          <option value="weekdays">Weekdays</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+        </select>
+      </label>
+      <label class="field">Every <input name="recurrence_interval" type="number" min="1" max="366" value="1"></label>
+      <label class="field">From <input name="source" list="sources" value="steven"></label>
+      <label class="field">Tags <input name="tags" placeholder="job, bills"></label>
+      <label class="field span-2">Notes <textarea name="notes" rows="2"></textarea></label>
+      <label class="field span-2">After
+        <select name="depends_on" multiple size="3">
+          {% for choice in add_choices %}
+          <option value="{{ choice.id }}">{{ choice.title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit">Add task</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Open</h2>
+    {% if tasks.len() == 0 %}
+    <p class="empty">No open tasks match.</p>
+    {% else %}
+    <ul class="task-list">
+      {% for task in tasks %}
+      <li class="task pri-{{ task.priority }}">
+        <div class="task-head">
+          <h3>{{ task.title }}</h3>
+          <p class="meta">{{ task.meta }}</p>
+          {% if task.depends_label != "" %}<p class="fine">After {{ task.depends_label }}</p>{% endif %}
+          {% if task.flagged %}<p class="flag">Flagged after {{ task.skip_count }} skips</p>{% endif %}
+        </div>
+        <div class="actions">
+          <form method="post" action="/tasks/{{ task.id }}/done" hx-post="/tasks/{{ task.id }}/done" hx-target="#page" hx-swap="outerHTML">
+            <input type="hidden" name="return_to" value="tasks">
+            <label class="minutes">Actual <input name="actual_minutes" type="number" min="1" max="1440" placeholder="min" aria-label="Actual minutes"></label>
+            <button type="submit">Done</button>
+          </form>
+          <form method="post" action="/tasks/{{ task.id }}/skip" hx-post="/tasks/{{ task.id }}/skip" hx-target="#page" hx-swap="outerHTML">
+            <input type="hidden" name="return_to" value="tasks">
+            <button type="submit" class="ghost">Skip</button>
+          </form>
+          <form method="post" action="/tasks/{{ task.id }}/delete" hx-post="/tasks/{{ task.id }}/delete" hx-target="#page" hx-swap="outerHTML">
+            <input type="hidden" name="return_to" value="tasks">
+            <button type="submit" class="ghost danger" data-confirm="Delete this task?">Delete</button>
+          </form>
+        </div>
+        <details>
+          <summary>Edit</summary>
+          <form method="post" action="/tasks/{{ task.id }}" class="form-grid" hx-post="/tasks/{{ task.id }}" hx-target="#page" hx-swap="outerHTML">
+            <input type="hidden" name="return_to" value="tasks">
+            <label class="field span-2">Title <input name="title" required maxlength="200" value="{{ task.title }}"></label>
+            <label class="field">Minutes <input name="estimate_minutes" type="number" min="1" max="1440" value="{{ task.estimate_minutes }}" required></label>
+            <label class="field">Priority
+              <select name="priority">
+                <option value="1" {% if task.priority == 1 %}selected{% endif %}>1 Lowest</option>
+                <option value="2" {% if task.priority == 2 %}selected{% endif %}>2 Low</option>
+                <option value="3" {% if task.priority == 3 %}selected{% endif %}>3 Medium</option>
+                <option value="4" {% if task.priority == 4 %}selected{% endif %}>4 High</option>
+                <option value="5" {% if task.priority == 5 %}selected{% endif %}>5 Urgent</option>
+              </select>
+            </label>
+            <label class="field">Deadline <input name="deadline" type="date" value="{{ task.deadline_value }}"></label>
+            <label class="field">Repeats
+              <select name="recurrence">
+                <option value="none" {% if task.recurrence == "none" %}selected{% endif %}>Once</option>
+                <option value="daily" {% if task.recurrence == "daily" %}selected{% endif %}>Daily</option>
+                <option value="weekdays" {% if task.recurrence == "weekdays" %}selected{% endif %}>Weekdays</option>
+                <option value="weekly" {% if task.recurrence == "weekly" %}selected{% endif %}>Weekly</option>
+                <option value="monthly" {% if task.recurrence == "monthly" %}selected{% endif %}>Monthly</option>
+              </select>
+            </label>
+            <label class="field">Every <input name="recurrence_interval" type="number" min="1" max="366" value="{{ task.interval }}"></label>
+            <label class="field">From <input name="source" value="{{ task.source }}" list="sources"></label>
+            <label class="field">Tags <input name="tags" value="{{ task.tags }}"></label>
+            <label class="field span-2">Notes <textarea name="notes" rows="2">{{ task.notes }}</textarea></label>
+            <label class="field span-2">After
+              <select name="depends_on" multiple size="3">
+                {% for choice in task.choices %}
+                <option value="{{ choice.id }}" {% if choice.selected %}selected{% endif %}>{{ choice.title }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            {% if task.flagged %}
+            <label class="check span-2"><input type="checkbox" name="clear_flag" value="1"> Clear the skip flag</label>
+            {% endif %}
+            <button type="submit">Save</button>
+          </form>
+        </details>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  <datalist id="sources">
+    <option value="steven"></option>
+    <option value="magna"></option>
+    <option value="claire"></option>
+    <option value="finn"></option>
+  </datalist>
+</main>
